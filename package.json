@@ -9,6 +9,7 @@
     "dev": "astro dev",
     "build": "node scripts/build-fonts.mjs --cjk && astro build",
     "build:publish": "node scripts/build-fonts.mjs --cjk && PUBLISH=1 astro build --config astro.config.publish.mjs",
+    "publish": "node scripts/publish.mjs",
     "preview": "astro preview",
     "fonts": "node scripts/build-fonts.mjs",
     "astro": "astro",
