@@ -130,6 +130,8 @@ npm run dev      # dev server on 127.0.0.1:4321
 npm run build    # build to dist/
 npm run preview  # preview the build
 npm run fonts    # regenerate public/fonts/ subsets
+npm run build:publish  # static build for GitHub Pages
+npm run publish -- "what changed"  # build, commit, push
 ```
 
 ## Deployment
@@ -204,11 +206,34 @@ npm run build:publish    # publishing: static output in dist-publish/, no Keysta
 
 #### Publishing a post
 
+One command does the whole round trip:
+
 ```sh
-git add -A && git commit -m "New post" && git push
+npm run publish -- "Add a note on the Arctic"
 ```
 
-The push triggers the workflow; the post is live about a minute later.
+It stages everything that is not ignored, refuses to commit an empty change, runs
+`npm run build:publish` as a smoke test so a broken build never reaches `main`,
+commits with the message you gave, and pushes to `origin main`. The push triggers
+the workflow; the post is live about a minute later.
+
+```sh
+npm run publish -- "what changed" --skip-build   # skip the smoke test
+```
+
+Every meaningful change gets its own commit — writing, styling, config, fonts.
+History is a plain sequence of pushes, never amended and never force-pushed, so
+any earlier state can be checked out or reverted.
+
+The push retries up to five times, because the proxy in front of `github.com`
+drops the connection now and then. It confirms success by comparing
+`git ls-remote origin main` with the new commit rather than trusting the exit
+code, and tells you to run `git push origin main` if every attempt failed.
+
+Two things ride along with a post automatically: `public/fonts/` is re-subset by
+`build:publish`, so a post with new Chinese characters commits a slightly larger
+woff2; and the post itself needs no rebuild locally, since the local server reads
+posts as a live collection.
 
 ## Theme archive
 
