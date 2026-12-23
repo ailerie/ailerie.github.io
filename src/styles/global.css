@@ -426,6 +426,11 @@ th {
   color: var(--accent);
 }
 
+/* Preserve author line breaks and tab indentation from the writing app */
+.prose .prose-line {
+  display: block;
+}
+
 /* Shiki / Markdoc output */
 
 pre.shiki {

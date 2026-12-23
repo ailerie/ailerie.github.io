@@ -41,12 +41,71 @@ const highlight = (code: string, lang: string) => {
   });
 };
 
+const INDENT_MARK = '\uE000';
+
+/**
+ * Keep leading tabs (used as author indentation) through Markdoc parsing,
+ * which otherwise strips them from paragraph continuation lines.
+ */
+function protectIndent(source: string): string {
+  const lines = source.split('\n');
+  let fence: string | null = null;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const fenceMatch = line.match(/^\s*(```+|~~~+)/);
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0];
+      if (!fence) fence = marker;
+      else if (marker === fence) fence = null;
+      continue;
+    }
+    if (fence) continue;
+
+    const match = line.match(/^(\t+)(.*)$/);
+    if (!match) continue;
+    const depth = match[1].length;
+    // A ">" typed at the start of an indented line is Markdown quote syntax;
+    // keep the indentation flow without adding the theme's decorative quote.
+    const text = match[2].replace(/^>\s?/, '');
+    lines[i] = INDENT_MARK.repeat(depth) + text;
+  }
+
+  return lines.join('\n');
+}
+
+/** A single newline in the source is an intended line break, not a soft wrap. */
+function softbreaksToHardbreaks(node: Markdoc.Node): void {
+  for (const child of node.children ?? []) {
+    if (child.type === 'softbreak') child.type = 'hardbreak';
+    softbreaksToHardbreaks(child);
+  }
+}
+
+/** Wrap each line that belongs to an indented block so wrapped text stays indented. */
+function applyIndent(html: string): string {
+  return html.replace(/<p>([\s\S]*?)<\/p>/g, (match, inner: string) => {
+    if (!inner.includes(INDENT_MARK)) return match;
+    const rendered = inner.split(/<br\s*\/?>/).map((line) => {
+      const lead = line.match(new RegExp(`^${INDENT_MARK}+`));
+      const depth = lead ? lead[0].length : 0;
+      const content = lead ? line.slice(depth) : line;
+      const style = depth > 0 ? ` style="margin-left:${depth * 2}em"` : '';
+      return `<span class="prose-line"${style}>${content}</span>`;
+    });
+    return `<p>${rendered.join('')}</p>`;
+  });
+}
+
 export function renderMarkdoc(source: string): string {
-  const ast = Markdoc.parse(source);
-  const html = Markdoc.renderers
-    .html(Markdoc.transform(ast))
-    .replace(/^<article>/, '')
-    .replace(/<\/article>$/, '');
+  const ast = Markdoc.parse(protectIndent(source));
+  softbreaksToHardbreaks(ast);
+  const html = applyIndent(
+    Markdoc.renderers
+      .html(Markdoc.transform(ast))
+      .replace(/^<article>/, '')
+      .replace(/<\/article>$/, '')
+  );
 
   return html.replace(
     /<pre data-language="([^"]*)">([\s\S]*?)<\/pre>/g,
